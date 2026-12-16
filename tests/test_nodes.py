@@ -45,7 +45,7 @@ class TestParse(unittest.TestCase):
 class TestRecord(unittest.TestCase):
     def rec(self, elapsed=8.0, cold=False):
         return N.build_record("sdxl", ENV, N.parse_workflow(PROMPT), elapsed, 12 * 1024 ** 3, 14 * 1024 ** 3, 2,
-                              cold, "test")
+                              cold, "test", gpu_peak_used=20 * 1024 ** 3, gpu_used_at_start=5 * 1024 ** 3)
 
     def test_numbers(self):
         r = self.rec()
@@ -60,7 +60,9 @@ class TestRecord(unittest.TestCase):
         en = N.format_card(self.rec(cold=True), "en")
         self.assertIn("RTX 5090", zh)
         self.assertIn("1024×768", zh)
-        self.assertIn("顯存峰值: 12.0 GB", zh)
+        self.assertIn("PyTorch 顯存峰值: 12.0 GB", zh)
+        self.assertIn("整張 GPU 已用峰值: 20.0 GB", zh)
+        self.assertIn("at start 5.0 GB", en)
         self.assertIn("暖機後", zh)
         self.assertIn("cold (includes model load)", en)
         self.assertIn("≈5.0 it/s", en)
@@ -97,11 +99,33 @@ class TestNodes(unittest.TestCase):
                 rec = json.loads(res["result"][2])
                 self.assertGreaterEqual(rec["result"]["elapsed_s"], 0)
                 self.assertEqual(rec["run_index"], 1)
+                torch = N._torch()
+                if torch is not None and torch.cuda.is_available():
+                    self.assertIsNotNone(rec["result"]["gpu_peak_used_gb"])
+                    self.assertGreaterEqual(rec["result"]["gpu_peak_used_gb"], rec["result"]["gpu_used_at_start_gb"])
                 self.assertTrue((Path(d) / "benchcards.csv").exists())
                 res2 = N.BenchCardEnd().run(payload, "t1", "en", False, "", PROMPT, "7")
                 self.assertIn("No BenchCard Start", res2["result"][1])
             finally:
                 del os.environ["BENCHCARD_OUTPUT_DIR"]
+
+    def test_sampler_tracks_peak(self):
+        class FakeCuda:
+            def __init__(self):
+                self.vals = iter([(8, 10), (3, 10), (6, 10)] + [(7, 10)] * 1000)
+
+            def mem_get_info(self, _dev):
+                return next(self.vals)
+
+        class FakeTorch:
+            cuda = FakeCuda()
+
+        s = N.GpuMemorySampler(FakeTorch, 0)
+        import time
+        time.sleep(0.3)
+        peak, start = s.stop()
+        self.assertEqual(start, 2)
+        self.assertEqual(peak, 7)
 
     def test_any_type(self):
         self.assertFalse(N.ANY != "LATENT")

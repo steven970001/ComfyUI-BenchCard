@@ -15,6 +15,7 @@ import os
 import platform
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,8 +25,10 @@ MODEL_EXTS = (".safetensors", ".ckpt", ".gguf", ".pt", ".pth", ".bin", ".sft", "
 SAMPLER_HINTS = ("KSampler", "SamplerCustom", "SamplerCustomAdvanced")
 CSV_COLUMNS = ["timestamp", "label", "run_index", "cold_start", "gpu", "vram_total_gb", "driver", "torch", "cuda",
                "comfyui", "python", "os", "models", "width", "height", "batch", "frames", "steps", "cfg", "sampler",
-               "scheduler", "denoise", "elapsed_s", "sec_per_item", "it_s_approx", "peak_alloc_gb",
-               "peak_reserved_gb", "notes", "schema"]
+               "scheduler", "denoise", "elapsed_s", "sec_per_item", "it_s_approx", "gpu_peak_used_gb",
+               "gpu_used_at_start_gb", "peak_alloc_gb", "peak_reserved_gb", "notes", "schema"]
+SAMPLE_INTERVAL_S = 0.05
+SAMPLER_MAX_S = 4 * 3600
 
 
 class AnyType(str):
@@ -101,7 +104,8 @@ def gb(nbytes) -> float | None:
 
 
 def build_record(label: str, env: dict, wf: dict, elapsed: float | None, peak_alloc: int | None,
-                 peak_reserved: int | None, run_index: int, cold_start: bool | None, notes: str = "") -> dict:
+                 peak_reserved: int | None, run_index: int, cold_start: bool | None, notes: str = "",
+                 gpu_peak_used: int | None = None, gpu_used_at_start: int | None = None) -> dict:
     steps = total_steps(wf["samplers"])
     first = wf["samplers"][0] if wf["samplers"] else {}
     items = (wf.get("batch") or 1) * (wf.get("frames") or 1)
@@ -120,6 +124,7 @@ def build_record(label: str, env: dict, wf: dict, elapsed: float | None, peak_al
         "result": {"elapsed_s": round(elapsed, 3) if elapsed is not None else None,
                    "sec_per_item": round(elapsed / items, 3) if elapsed is not None else None,
                    "it_s_approx": approx_it_s(steps, elapsed),
+                   "gpu_peak_used_gb": gb(gpu_peak_used), "gpu_used_at_start_gb": gb(gpu_used_at_start),
                    "peak_alloc_gb": gb(peak_alloc), "peak_reserved_gb": gb(peak_reserved)},
         "notes": notes or "",
     }
@@ -127,11 +132,13 @@ def build_record(label: str, env: dict, wf: dict, elapsed: float | None, peak_al
 
 LABELS = {
     "zh-TW": {"title": "ProArt BenchCard", "gpu": "GPU", "driver": "驅動", "model": "模型", "time": "耗時",
-              "per": "每張", "peak": "顯存峰值", "reserved": "保留", "run": "第 {n} 次", "cold": "冷啟動（含模型載入）",
+              "per": "每張", "peak": "顯存峰值", "reserved": "保留", "gpu_peak": "整張 GPU 已用峰值",
+              "at_start": "開始時", "others": "含其他程式", "run": "第 {n} 次", "cold": "冷啟動（含模型載入）",
               "warm": "暖機後", "unknown": "未知", "nostart": "找不到同標籤的 BenchCard Start，無法計時",
               "steps": "步", "batch": "批次", "frames": "影格", "note": "備註", "approx": "約"},
     "en": {"title": "ProArt BenchCard", "gpu": "GPU", "driver": "Driver", "model": "Model", "time": "Time",
-           "per": "per item", "peak": "Peak VRAM", "reserved": "reserved", "run": "Run #{n}",
+           "per": "per item", "peak": "Peak VRAM", "reserved": "reserved", "gpu_peak": "Whole-GPU peak used",
+           "at_start": "at start", "others": "includes other programs", "run": "Run #{n}",
            "cold": "cold (includes model load)", "warm": "warm", "unknown": "unknown",
            "nostart": "No BenchCard Start with the same label, so no timing", "steps": "steps", "batch": "batch",
            "frames": "frames", "note": "Note", "approx": "≈"},
@@ -178,8 +185,11 @@ def format_card(rec: dict, lang: str = "zh-TW") -> str:
         if r["it_s_approx"]:
             t += f" · {T['approx']}{r['it_s_approx']} it/s"
         lines.append(t)
+    if r.get("gpu_peak_used_gb") is not None:
+        lines.append(f"{T['gpu_peak']}: {r['gpu_peak_used_gb']} GB ({T['others']}; "
+                     f"{T['at_start']} {r['gpu_used_at_start_gb']} GB)")
     if r["peak_alloc_gb"] is not None:
-        lines.append(f"{T['peak']}: {r['peak_alloc_gb']} GB ({T['reserved']} {r['peak_reserved_gb']} GB)")
+        lines.append(f"PyTorch {T['peak']}: {r['peak_alloc_gb']} GB ({T['reserved']} {r['peak_reserved_gb']} GB)")
     state = T["unknown"] if rec["cold_start"] is None else (T["cold"] if rec["cold_start"] else T["warm"])
     lines.append(f"{T['run'].format(n=rec['run_index'])} · {state}")
     if rec.get("notes"):
@@ -279,12 +289,55 @@ def output_folder() -> Path:
 
 
 # --------------------------------------------------------------------------- measurement
+class GpuMemorySampler:
+    """Polls whole-device memory use (cudaMemGetInfo) in a background thread.
+
+    ComfyUI's dynamic VRAM (comfy-aimdo) and other custom allocators keep model weights outside PyTorch's caching
+    allocator, so torch.cuda.max_memory_allocated() alone under-reports. The device figure includes every process
+    on the GPU, so it also counts other programs; the value at start is recorded for context.
+    """
+
+    def __init__(self, torch, device):
+        self.torch, self.device = torch, device
+        self.start_used = self.peak = self._used()
+        self._stop = threading.Event()
+        self._t = threading.Thread(target=self._loop, name="BenchCardSampler", daemon=True)
+        self._t.start()
+
+    def _used(self):
+        try:
+            free, total = self.torch.cuda.mem_get_info(self.device)
+            return total - free
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _loop(self):
+        t0 = time.monotonic()
+        while not self._stop.wait(SAMPLE_INTERVAL_S) and time.monotonic() - t0 < SAMPLER_MAX_S:
+            u = self._used()
+            if u is not None and (self.peak is None or u > self.peak):
+                self.peak = u
+
+    def stop(self):
+        u = self._used()
+        if u is not None and (self.peak is None or u > self.peak):
+            self.peak = u
+        self._stop.set()
+        self._t.join(timeout=1)
+        return self.peak, self.start_used
+
+
 def start_measure(label: str) -> dict:
+    old = _STARTS.pop(label, None)
+    if old and old.get("sampler"):
+        old["sampler"].stop()
     torch = _torch()
+    sampler = None
     if torch is not None and torch.cuda.is_available():
         torch.cuda.synchronize()
         torch.cuda.reset_peak_memory_stats()
-    st = {"t": time.perf_counter(), "models": _loaded_model_ids()}
+        sampler = GpuMemorySampler(torch, torch.cuda.current_device())
+    st = {"t": time.perf_counter(), "models": _loaded_model_ids(), "sampler": sampler}
     _STARTS[label] = st
     return st
 
@@ -298,13 +351,16 @@ def end_measure(label: str, prompt: dict | None, notes: str = "") -> dict:
         peak_res = torch.cuda.max_memory_reserved()
     st = _STARTS.pop(label, None)
     elapsed = time.perf_counter() - st["t"] if st else None
+    gpu_peak = gpu_start = None
+    if st and st.get("sampler"):
+        gpu_peak, gpu_start = st["sampler"].stop()
     cold = None
     now_models = _loaded_model_ids()
     if st and st.get("models") is not None and now_models is not None:
         cold = bool(now_models - st["models"])
     _RUNS[label] = _RUNS.get(label, 0) + 1
     return build_record(label, environment(), parse_workflow(prompt), elapsed, peak_alloc, peak_res,
-                        _RUNS[label], cold, notes)
+                        _RUNS[label], cold, notes, gpu_peak, gpu_start)
 
 
 # --------------------------------------------------------------------------- nodes

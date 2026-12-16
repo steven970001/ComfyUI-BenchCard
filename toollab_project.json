@@ -34,5 +34,8 @@
       "needs_models": true,
       "repeat": 2
     }
-  ]
+  ],
+  "test_env": {
+    "BENCHCARD_OUTPUT_DIR": "{run_dir}"
+  }
 }
