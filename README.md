@@ -26,7 +26,7 @@ Start 與 End 用同一個 `label` 配對，一個工作流可以同時測多段
   整張 GPU 已用顯存峰值（測量期間每 50 ms 取樣）與 PyTorch 顯存峰值（allocated／reserved）
 - 第幾次執行、是否為冷啟動（區段內有載入新模型）
 
-實際輸出（RTX 5090、Z-Image Turbo fp8，暖機後第 2 次；`examples/zimage_turbo_api.json`）：
+實際輸出（RTX 5090、Z-Image Turbo fp8，暖機後第 2 次；`api_workflows/zimage_turbo_api.json`）：
 
 ```
 ProArt BenchCard · z-image-turbo
@@ -70,10 +70,31 @@ PyTorch 顯存峰值: 2.21 GB (保留 2.72 GB)
 
 沒有額外相依套件（只用 ComfyUI 內建的 PyTorch 與 Python 標準函式庫）。沒有 NVIDIA GPU 時，硬體與顯存欄位會留空，計時仍可用。
 
-### 範例工作流（API 格式）
+### 範例工作流
 
-- `examples/api_workflow.json`：不需要任何模型，示範測量一段 4 張 1024→2048 的 Lanczos 放大
-- `examples/zimage_turbo_api.json`：Z-Image Turbo 1024×1024、8 步（需自備模型）
+**直接拖進 ComfyUI（UI 格式，`example_workflows/`）**
+
+| 檔案 | 內容 | 需要模型 |
+|---|---|---|
+| `example_workflows/benchcard_demo_no_model.json` | 測量 4 張 1024→2048 的 Lanczos 放大，先確認節點裝好、會出卡 | 不需要 |
+| `example_workflows/benchcard_z_image_turbo.json` | Z-Image Turbo 1024×1024、8 步，測取樣＋VAE 解碼 | Comfy-Org 官方的 `z_image_turbo_bf16`、`qwen_3_4b`、`ae`（缺檔時 ComfyUI 會列出下載連結） |
+
+使用方式：
+
+1. 安裝後重新啟動 ComfyUI。
+2. 兩種開法擇一：
+   - 把 JSON 檔拖進 ComfyUI 畫布；或
+   - 左側「範本」（Templates）→ 自訂節點分類中的 **ComfyUI-BenchCard** → 點選範例。
+3. 按「執行」。跑分卡會顯示在右側的 **Preview as Text** 節點，同時寫入 `ComfyUI/output/benchcard/`。
+4. 比較數字前先多跑一次：第一次包含從硬碟載入模型（卡片會標示「冷啟動」）。
+
+用自己的工作流：把 **BenchCard Start** 串在要測的區段前（例如送進 KSampler 的 LATENT），**BenchCard End**
+串在區段後（例如 VAE Decode 出來的 IMAGE），兩個節點填同一個 `label`，End 的 `card` 輸出接到 Preview as Text。
+
+**API 格式（`api_workflows/`，給腳本或 `/prompt` API 用，不能拖進畫布）**
+
+- `api_workflows/api_workflow.json`：同上，不需模型
+- `api_workflows/zimage_turbo_api.json`：Z-Image Turbo fp8，模型路徑是我們測試機的資料夾配置，使用前請改成你的檔名
 
 ## English
 
@@ -109,6 +130,31 @@ recent versions) is active, so it can be far lower than real usage (2.21 GB vs 1
 
 Search `ComfyUI-BenchCard` in ComfyUI-Manager (once listed on the Comfy Registry), or `git clone` this repo into
 `ComfyUI/custom_nodes/` and restart ComfyUI. No extra dependencies.
+
+### Example workflows
+
+**Drag-in workflows (UI format, `example_workflows/`)**
+
+| File | What it does | Models |
+|---|---|---|
+| `example_workflows/benchcard_demo_no_model.json` | Times a 2x Lanczos upscale of four 1024×1024 images. Use it to check the install. | None |
+| `example_workflows/benchcard_z_image_turbo.json` | Z-Image Turbo, 1024×1024, 8 steps; times sampling + VAE decode. | Official Comfy-Org `z_image_turbo_bf16`, `qwen_3_4b`, `ae` (ComfyUI lists the download links if they are missing) |
+
+How to use:
+
+1. Restart ComfyUI after installing.
+2. Either drag a JSON file onto the ComfyUI canvas, or open **Templates** in the sidebar → **ComfyUI-BenchCard**
+   under the custom node section → pick an example.
+3. Press **Run**. The card shows in the **Preview as Text** node and is saved under `ComfyUI/output/benchcard/`.
+4. Run it again before comparing numbers: the first run includes loading the models from disk (the card marks it as
+   a cold start).
+
+In your own workflow: put **BenchCard Start** before the section you want to time (for example the LATENT going into
+KSampler) and **BenchCard End** after it (for example the IMAGE from VAE Decode), give both the same `label`, and
+connect End's `card` output to a Preview as Text node.
+
+**API format (`api_workflows/`)** is for scripts and the `/prompt` API; these files cannot be dragged onto the
+canvas. The Z-Image file uses the fp8 model paths of our test machine; change them to your file names.
 
 ## 回應的社群需求 / Community request
 

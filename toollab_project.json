@@ -10,7 +10,7 @@
   "license": "MIT",
   "run_workflows": [
     {
-      "file": "examples/api_workflow.json",
+      "file": "api_workflows/api_workflow.json",
       "checks": {
         "3": [
           "text"
@@ -22,7 +22,7 @@
       "repeat": 2
     },
     {
-      "file": "examples/zimage_turbo_api.json",
+      "file": "api_workflows/zimage_turbo_api.json",
       "checks": {
         "12": [
           "text"

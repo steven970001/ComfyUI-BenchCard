@@ -7,11 +7,9 @@
   "6": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["5", 0]}},
   "7": {"class_type": "EmptySD3LatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
   "8": {"class_type": "BenchCardStart", "inputs": {"anything": ["7", 0], "label": "z-image-turbo"}},
-  "9": {"class_type": "KSampler", "inputs": {"model": ["4", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["8", 0],
-                                            "seed": 20261216, "steps": 8, "cfg": 1.0, "sampler_name": "res_multistep",
-                                            "scheduler": "simple", "denoise": 1.0}},
+  "9": {"class_type": "KSampler", "inputs": {"model": ["4", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["8", 0], "seed": 20261216, "steps": 8, "cfg": 1.0, "sampler_name": "res_multistep", "scheduler": "simple", "denoise": 1.0}},
   "10": {"class_type": "VAEDecode", "inputs": {"samples": ["9", 0], "vae": ["3", 0]}},
-  "12": {"class_type": "BenchCardEnd", "inputs": {"anything": ["10", 0], "label": "z-image-turbo", "language": "zh-TW",
-                                                  "save_csv": true, "notes": "Z-Image Turbo fp8 example"}},
-  "13": {"class_type": "PreviewImage", "inputs": {"images": ["12", 0]}}
+  "12": {"class_type": "BenchCardEnd", "inputs": {"anything": ["10", 0], "label": "z-image-turbo", "language": "zh-TW", "save_csv": true, "notes": "Z-Image Turbo fp8 example"}},
+  "13": {"class_type": "PreviewImage", "inputs": {"images": ["12", 0]}},
+  "14": {"class_type": "PreviewAny", "inputs": {"source": ["12", 1]}}
 }

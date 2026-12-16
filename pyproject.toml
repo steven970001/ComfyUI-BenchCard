@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-benchcard"
 description = "Shareable, reproducible benchmark cards for ComfyUI: GPU, driver, versions, models, settings, time, it/s and peak VRAM as text, JSON and CSV."
-version = "0.1.0"
+version = "0.1.1"
 license = { file = "LICENSE" }
 dependencies = []
 
