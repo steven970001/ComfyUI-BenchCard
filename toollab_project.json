@@ -1,0 +1,8 @@
+{
+  "type": "comfyui_node",
+  "node_classes": ["ProArtExampleText"],
+  "run_checks": {"1": ["text"]},
+  "summary_zh": "",
+  "summary_en": "",
+  "license": "MIT"
+}

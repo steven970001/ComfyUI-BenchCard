@@ -1,0 +1,13 @@
+# 手動觸發才會發布到 Comfy Registry（Actions → Publish to Comfy Registry → Run workflow）。
+# 需先在 repo 設定 secret：REGISTRY_ACCESS_TOKEN（registry.comfy.org 的 publisher API key）。
+name: Publish to Comfy Registry
+on:
+  workflow_dispatch:
+jobs:
+  publish-node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Comfy-Org/publish-node-action@v1
+        with:
+          personal_access_token: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
