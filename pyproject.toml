@@ -6,7 +6,7 @@ license = { file = "LICENSE" }
 dependencies = []
 
 [project.urls]
-Repository = "https://github.com/OWNER/ComfyUI-BenchCard"
+Repository = "https://github.com/steven970001/ComfyUI-BenchCard"
 
 [tool.comfy]
 PublisherId = "TODO-publisher-id"

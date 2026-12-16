@@ -66,7 +66,7 @@ PyTorch 顯存峰值: 2.21 GB (保留 2.72 GB)
 ### 安裝
 
 - ComfyUI-Manager：搜尋 `ComfyUI-BenchCard`（上架 Comfy Registry 後）
-- 手動：`git clone https://github.com/OWNER/ComfyUI-BenchCard` 到 `ComfyUI/custom_nodes/`，重新啟動 ComfyUI
+- 手動：`git clone https://github.com/steven970001/ComfyUI-BenchCard` 到 `ComfyUI/custom_nodes/`，重新啟動 ComfyUI
 
 沒有額外相依套件（只用 ComfyUI 內建的 PyTorch 與 Python 標準函式庫）。沒有 NVIDIA GPU 時，硬體與顯存欄位會留空，計時仍可用。
 
@@ -118,4 +118,4 @@ ProArt AI Lab 自主提案：社群經常詢問顯卡效能與 VRAM 需求，而
 
 ## License
 
-MIT（發布前需法務確認）
+MIT
