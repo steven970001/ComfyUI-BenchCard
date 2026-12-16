@@ -1,0 +1,17 @@
+{
+  "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "z-image/z-image-turbo-fp8-e4m3fn.safetensors", "weight_dtype": "default"}},
+  "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "z-image/qwen_3_4b.safetensors", "type": "lumina2", "device": "default"}},
+  "3": {"class_type": "VAELoader", "inputs": {"vae_name": "z-image/ae.safetensors"}},
+  "4": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["1", 0], "shift": 3.0}},
+  "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": "a photographer's desk with a color-calibrated monitor, warm evening light, product photography"}},
+  "6": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["5", 0]}},
+  "7": {"class_type": "EmptySD3LatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+  "8": {"class_type": "BenchCardStart", "inputs": {"anything": ["7", 0], "label": "z-image-turbo"}},
+  "9": {"class_type": "KSampler", "inputs": {"model": ["4", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["8", 0],
+                                            "seed": 20261216, "steps": 8, "cfg": 1.0, "sampler_name": "res_multistep",
+                                            "scheduler": "simple", "denoise": 1.0}},
+  "10": {"class_type": "VAEDecode", "inputs": {"samples": ["9", 0], "vae": ["3", 0]}},
+  "12": {"class_type": "BenchCardEnd", "inputs": {"anything": ["10", 0], "label": "z-image-turbo", "language": "zh-TW",
+                                                  "save_csv": true, "notes": "Z-Image Turbo fp8 example"}},
+  "13": {"class_type": "PreviewImage", "inputs": {"images": ["12", 0]}}
+}

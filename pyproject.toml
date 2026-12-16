@@ -1,6 +1,6 @@
 [project]
 name = "comfyui-benchcard"
-description = "可分享、可重現的跑分卡節點：記錄 GPU、驅動、版本、模型、解析度與步數、耗時、it/s 與顯存峰值"
+description = "Shareable, reproducible benchmark cards for ComfyUI: GPU, driver, versions, models, settings, time, it/s and peak VRAM as text, JSON and CSV."
 version = "0.1.0"
 license = { file = "LICENSE" }
 dependencies = []
@@ -12,3 +12,4 @@ Repository = "https://github.com/OWNER/ComfyUI-BenchCard"
 PublisherId = "TODO-publisher-id"
 DisplayName = "ComfyUI-BenchCard"
 Icon = ""
+includes = []
