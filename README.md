@@ -23,23 +23,25 @@ Start 與 End 用同一個 `label` 配對，一個工作流可以同時測多段
 - 軟體：ComfyUI、PyTorch、CUDA、Python、作業系統版本
 - 設定：自動從工作流讀出模型檔名、解析度、批次、影格數、步數、CFG、取樣器與排程器
 - 結果：耗時、每張（每影格）秒數、約略 it/s（總步數 ÷ 耗時，含 VAE 等步驟時會偏低）、
-  PyTorch 顯存峰值（allocated／reserved）
+  整張 GPU 已用顯存峰值（測量期間每 50 ms 取樣）與 PyTorch 顯存峰值（allocated／reserved）
 - 第幾次執行、是否為冷啟動（區段內有載入新模型）
 
-範例輸出：
+實際輸出（RTX 5090、Z-Image Turbo fp8，暖機後第 2 次；`examples/zimage_turbo_api.json`）：
 
 ```
 ProArt BenchCard · z-image-turbo
-GPU: NVIDIA GeForce RTX 5090 (31.4 GB) · 驅動 591.44
+GPU: NVIDIA GeForce RTX 5090 (31.8 GB) · 驅動 610.88
 ComfyUI 0.27.0 · PyTorch 2.12.1+cu130 · CUDA 13.0 · Windows 11
-模型: z-image\z-image-turbo-fp8-e4m3fn.safetensors, ...
+模型: z-image\z-image-turbo-fp8-e4m3fn.safetensors, z-image\qwen_3_4b.safetensors, z-image\ae.safetensors
 1024×1024 · 8 步 · res_multistep/simple · CFG 1.0 · 批次 1
-耗時: 2.10 s · 約3.81 it/s
-顯存峰值: 13.2 GB (保留 14.0 GB)
+耗時: 2.63 s · 約3.04 it/s
+整張 GPU 已用峰值: 17.81 GB (含其他程式; 開始時 15.19 GB)
+PyTorch 顯存峰值: 2.21 GB (保留 2.72 GB)
 第 2 次 · 暖機後
+備註: Z-Image Turbo fp8 example
 ```
 
-（數值僅為格式示意，實際數字以你的機器為準。）
+這次的耗時包含取樣與 VAE 解碼，所以「約 3.04 it/s」比取樣器本身的 it/s 低。
 
 ### 紀錄檔
 
@@ -54,7 +56,12 @@ ComfyUI 0.27.0 · PyTorch 2.12.1+cu130 · CUDA 13.0 · Windows 11
 
 1. 先跑一次暖機，比較「暖機後」的數字（冷啟動包含模型從硬碟載入的時間）。
 2. 固定 seed、解析度、步數；分享時貼整張卡，不要只貼秒數。
-3. 顯存峰值是 PyTorch allocator 的數字，不含其他程式與 CUDA context，會比工作管理員看到的少。
+3. 兩個顯存數字的差別：
+   - **整張 GPU 已用峰值**：整張顯示卡的使用量，包含其他程式（瀏覽器、另一個 ComfyUI）。卡片同時列出「開始時」
+     的用量供參考；要比較請先關閉其他會用 GPU 的程式。
+   - **PyTorch 顯存峰值**：只算 PyTorch allocator。新版 ComfyUI 預設的 dynamic VRAM（comfy-aimdo）把模型權重放在
+     PyTorch allocator 之外，所以這個數字常常遠低於實際用量（上例 2.21 GB 對 17.81 GB）。
+     回答「我的卡跑不跑得動」請看整張 GPU 的數字。
 
 ### 安裝
 
@@ -84,8 +91,9 @@ Start and End are paired by `label`, so you can measure several sections in one 
 
 GPU, VRAM total, NVIDIA driver; ComfyUI, PyTorch, CUDA, Python and OS versions; models, resolution, batch, frames,
 steps, CFG, sampler and scheduler read from the workflow; elapsed time, seconds per item, approximate it/s
-(total steps ÷ time, lower than the sampler's own it/s when the section also includes VAE decode), PyTorch peak
-VRAM (allocated / reserved); run number and whether the section loaded a model (cold start).
+(total steps ÷ time, lower than the sampler's own it/s when the section also includes VAE decode), whole-GPU peak
+memory used (sampled every 50 ms) and PyTorch peak VRAM (allocated / reserved); run number and whether the section
+loaded a model (cold start).
 
 Records are appended to `ComfyUI/output/benchcard/benchcards.csv` and `benchcards.jsonl` (schema `benchcard/1`).
 Set `BENCHCARD_OUTPUT_DIR` to change the folder.
@@ -93,7 +101,9 @@ Set `BENCHCARD_OUTPUT_DIR` to change the folder.
 ### Fair comparisons
 
 Warm up once and compare warm runs; keep seed, resolution and steps fixed; share the whole card, not just the
-seconds. Peak VRAM is the PyTorch allocator figure and excludes other processes and the CUDA context.
+seconds. The whole-GPU figure includes other programs (the card also shows usage at start), so close other GPU apps
+for clean numbers. The PyTorch figure misses model weights when ComfyUI's dynamic VRAM (comfy-aimdo, the default in
+recent versions) is active, so it can be far lower than real usage (2.21 GB vs 17.81 GB in the example above).
 
 ### Install
 
