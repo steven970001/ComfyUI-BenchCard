@@ -5,8 +5,8 @@
     "BenchCardEnd",
     "BenchCardSystemInfo"
   ],
-  "summary_zh": "ComfyUI 跑分卡節點：在工作流中標記測量起訖，輸出含 GPU、驅動、版本、模型、解析度、步數、耗時、it/s 與顯存峰值的可分享跑分卡（文字＋JSON＋CSV）。",
-  "summary_en": "Shareable, reproducible benchmark cards for ComfyUI: GPU, driver, versions, models, settings, time, it/s and peak VRAM as text, JSON and CSV.",
+  "summary_zh": "ComfyUI 跑分卡節點：在工作流中標記測量起訖，輸出含 GPU、驅動、版本、模型、解析度、步數、耗時、it/s，以及整張 GPU 與 PyTorch 顯存峰值的可分享跑分卡（文字＋JSON＋CSV）。",
+  "summary_en": "Shareable, reproducible benchmark cards for ComfyUI: GPU, driver, versions, models, settings, time, it/s, and whole-GPU and PyTorch peak VRAM as text, JSON and CSV.",
   "license": "MIT",
   "run_workflows": [
     {
